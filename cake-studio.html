@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="animations.css?v=20">
     <link rel="stylesheet" href="theme.css?v=20">
     <link rel="stylesheet" href="layout.css?v=24">
-    <link rel="stylesheet" href="studio.css?v=25">
+    <link rel="stylesheet" href="studio.css?v=26">
 </head>
 
 <body class="theme-kat" data-shop data-studio data-product="cake">
@@ -59,10 +59,10 @@
 <p class="st-sub">Pick one way to start. You can change it at any time.</p>
 <div id="st-uploadpane">
 <div class="st-tiles" id="st-tiles" role="tablist" aria-label="How do you want to start?">
-<button type="button" class="st-tile on" role="tab" aria-selected="true" data-pane="upload"><span class="st-ti" aria-hidden="true">&#128247;</span><b>Upload a picture</b><small>Logo, drawing or photo</small></button>
-<button type="button" class="st-tile" role="tab" aria-selected="false" data-pane="chars"><span class="st-ti" aria-hidden="true">&#128049;</span><b>Pick a character</b><small>Ready-made, no file needed</small></button>
-<button type="button" class="st-tile" role="tab" aria-selected="false" data-pane="ai"><span class="st-ti" aria-hidden="true">&#10024;</span><b>Describe it</b><small>AI draws it for you</small></button>
-<button type="button" class="st-tile" role="tab" aria-selected="false" data-pane="build"><span class="st-ti" aria-hidden="true">&#127912;</span><b>Build your own</b><small>Names, shapes, emojis</small></button>
+<button type="button" class="st-tile on" role="tab" aria-selected="true" data-pane="upload"><span class="st-ti" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><b>Upload a picture</b><small>Logo, drawing or photo</small></button>
+<button type="button" class="st-tile" role="tab" aria-selected="false" data-pane="chars"><span class="st-ti" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="6"/><path d="M7 9L6 4l4 3M17 9l1-5-4 3"/><circle cx="10" cy="13" r=".6" fill="currentColor"/><circle cx="14" cy="13" r=".6" fill="currentColor"/><path d="M11 15.5c.6.5 1.4.5 2 0"/></svg></span><b>Pick a character</b><small>Ready-made, no file needed</small></button>
+<button type="button" class="st-tile" role="tab" aria-selected="false" data-pane="ai"><span class="st-ti" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><b>Describe it</b><small>AI draws it for you</small></button>
+<button type="button" class="st-tile" role="tab" aria-selected="false" data-pane="build"><span class="st-ti" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-1 1.1-1.9-.6-1 .1-2.1 1.2-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg></span><b>Build your own</b><small>Names, shapes, emojis</small></button>
 </div>
 <div class="st-pane" data-pane="upload">
 <label class="st-drop" id="st-drop" for="st-file">
@@ -76,7 +76,7 @@
 <div class="st-friends" id="st-friends" aria-label="Characters"></div>
 </div>
 <div class="st-pane" data-pane="ai" hidden>
-<span class="st-hidden-open"><button type="button" class="st-create st-create-ai" id="st-aidraw-open"><span class="st-create-ic" aria-hidden="true">&#10024;</span><span><b>Describe it &ndash; AI draws it for you</b><small>Colourful, clean and ready to cut and print on the cake. Try &ldquo;a smiling astronaut bear&rdquo;.</small></span></button></span>
+<span class="st-hidden-open"><button type="button" class="st-create st-create-ai" id="st-aidraw-open"><span class="st-create-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span><b>Describe it &ndash; AI draws it for you</b><small>Colourful, clean and ready to cut and print on the cake. Try &ldquo;a smiling astronaut bear&rdquo;.</small></span></button></span>
 <div class="st-aidraw" id="st-aidraw" hidden>
 <label class="st-lbl" for="st-aidraw-text">What should we draw?</label>
 <div class="st-genrow"><textarea id="st-aidraw-text" rows="3" maxlength="240" placeholder="e.g. a happy dinosaur holding a birthday balloon"></textarea><button type="button" class="st-btn st-btn-primary st-genbtn" id="st-aidraw-go">Generate</button></div>
@@ -95,7 +95,7 @@
 </div>
 <div class="st-pane" data-pane="build" hidden>
 <p class="st-fine">Start with an empty design and add names, shapes, emojis and flowers. No file needed.</p>
-<button type="button" class="st-create" id="st-create"><span class="st-create-ic" aria-hidden="true">&#10024;</span><span><b>Create your own design</b><small>Add names, shapes, emojis and flowers. No file needed.</small></span></button>
+<button type="button" class="st-create" id="st-create"><span class="st-create-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><span><b>Create your own design</b><small>Add names, shapes, emojis and flowers. No file needed.</small></span></button>
 </div>
 </div>
 <p class="st-error" id="st-up-err" role="alert" hidden></p>
@@ -172,7 +172,7 @@
 <ul class="st-checks" id="pl-checks" aria-live="polite"></ul>
 </div>
 </div>
-<span class="st-hidden-open"><button type="button" class="st-create st-create-sm" id="st-decor"><span class="st-create-ic" aria-hidden="true">&#127912;</span><span><b>Add text, shapes, emojis &amp; flowers</b><small>Decorate your design or build one from scratch.</small></span></button></span>
+<span class="st-hidden-open"><button type="button" class="st-create st-create-sm" id="st-decor"><span class="st-create-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-1 1.1-1.9-.6-1 .1-2.1 1.2-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg></span><span><b>Add text, shapes, emojis &amp; flowers</b><small>Decorate your design or build one from scratch.</small></span></button></span>
 <div class="st-nav"><button type="button" class="st-btn" data-go="1">Back</button><button type="button" class="gt-btn" data-go="3">Preview</button></div>
 </section>
 <section class="st-card" data-step="3" hidden>
@@ -255,7 +255,7 @@
 <script src="backend.js?v=32"></script>
 <script src="script.js?v=20"></script>
 <script src="animations.js?v=20"></script>
-<script src="studio.js?v=31"></script>
+<script src="studio.js?v=32"></script>
 <script src="studio-ui.js?v=21"></script>
 
 </body>

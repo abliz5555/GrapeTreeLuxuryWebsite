@@ -9,7 +9,7 @@
     var doc = document, B = window.GT.backend, CFG = (window.GT_DATA || {}).config || {};
     var root = doc.getElementById('adm-root'), tabsEl = doc.getElementById('adm-tabs'), outBtn = doc.getElementById('adm-out'), menuBtn = doc.getElementById('adm-menu');
     var esc = function (s) { return window.GT.esc(s); };
-    var money = function (n) { return 'AED ' + (Number(n) % 1 ? Number(n).toFixed(2) : String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')); };
+    var money = function (n) { n = Number(n) || 0; return 'AED ' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
     function $(s, c) { return (c || doc).querySelector(s); }
     function $$(s, c) { return Array.prototype.slice.call((c || doc).querySelectorAll(s)); }
 
@@ -23,10 +23,10 @@
         clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = 'adm-toast'; }, 3200);
     }
     function fail(e) { toast('Could not save: ' + String((e && e.message) || e || 'unknown error'), true); }
-    function confirmBox(text, yes) {
+    function confirmBox(text, yes, safe) {
         return new Promise(function (resolve) {
             var d = doc.createElement('div'); d.className = 'adm-modal open';
-            d.innerHTML = '<div class="adm-dialog small"><p>' + esc(text) + '</p><div class="adm-row end"><button class="adm-btn ghost" data-no>Cancel</button><button class="adm-btn danger" data-yes>' + esc(yes || 'Delete') + '</button></div></div>';
+            d.innerHTML = '<div class="adm-dialog small"><p>' + esc(text) + '</p><div class="adm-row end"><button class="adm-btn ghost" data-no>Cancel</button><button class="adm-btn' + (safe ? '' : ' danger') + '" data-yes>' + esc(yes || 'Delete') + '</button></div></div>';
             doc.body.appendChild(d);
             d.addEventListener('click', function (e) {
                 var y = e.target.closest('[data-yes]'), n = e.target.closest('[data-no]') || e.target === d;
@@ -97,7 +97,7 @@
     var REVIEW_NAME = { pending: 'Review design', approved: 'Design approved', changes: 'Needs change', rejected: 'Design rejected', na: '' };
     function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
     function daysFromNow(s) { if (!s) return null; var a = new Date(s + 'T12:00:00'), b = new Date(); b.setHours(12, 0, 0, 0); return Math.round((a - b) / 86400000); }
-    function openOrder(id) { focusId = id; fStatus = 'all'; fPay = 'all'; fReview = 'all'; fRange = 'all'; fText = ''; show('orders'); }
+    function openOrder(id) { focusId = id; fStatus = 'all'; fPay = 'all'; fReview = 'all'; fRange = 'all'; fText = ''; fLate = false; show('orders'); }
     var focusId = null;
 
     /* ============================ DASHBOARD ============================ */
@@ -126,17 +126,48 @@
         }
         var quick = '<div class="adm-quick"><h3>Quick actions</h3><div class="adm-qgrid">' +
             [['orders', 'See all orders'], ['products', 'Add or edit a product'], ['business', 'Delivery prices, TRN and VAT'], ['website', 'Edit website texts and photos'], ['settings', 'Announcement and bank details'], ['test', 'Test the studio']].filter(function (q) { return tabOk(q[0]); }).map(function (q) { return '<button type="button" class="adm-qbtn" data-go="' + q[0] + '">' + esc(q[1]) + ' <span aria-hidden="true">&rarr;</span></button>'; }).join('') + '</div></div>';
-        box.innerHTML = quick + '<div class="adm-stats">' +
+        box.innerHTML = salesBlock(live, sum) + '<div class="adm-stats">' +
             statLink('New orders', newO.length, 'waiting for you', 'status=new') +
             statLink('Designs to review', review.length, 'check copyright and content', 'review=pending') +
             statLink('Not paid yet', unpaid.length, money(sum(unpaid)), 'pay=unpaid') +
             stat('Today', today.length, money(sum(today))) +
-            stat('This month', month.length, money(sum(month))) +
             (late.length ? statLink('Late deliveries', late.length, 'delivery date has passed', 'late=1') : '') + '</div>' +
             '<div class="adm-two">' +
             '<section class="adm-card"><h3>Needs your attention</h3>' + (attn.length ? attn.map(function (o) { return row(o, (o.status === 'new' ? '<span class="chip st-new">New</span>' : '') + (reviewOf(o) === 'pending' ? '<span class="chip rv-pending">Review design</span>' : '')); }).join('') : '<p class="adm-empty">Nothing waiting. Nice work.</p>') + '</section>' +
             '<section class="adm-card"><h3>Expected deliveries in the next 7 days</h3>' + (up.length ? up.map(function (o) { var d = daysFromNow(o.delivery_date); return row(o, '<span class="chip">' + (d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : 'In ' + d + ' days') + '</span>'); }).join('') : '<p class="adm-empty">No deliveries planned this week.</p>') + '</section></div>' +
-            '<section class="adm-card"><h3>All orders by status</h3><div class="adm-chips">' + byStatus + '</div><p class="adm-fine">Where orders come from: ' + (top || 'no orders yet') + '</p></section>';
+            '<section class="adm-card"><h3>All orders by status</h3><div class="adm-chips">' + byStatus + '</div><p class="adm-fine">Where orders come from: ' + (top || 'no orders yet') + '</p></section>' + quick;
+    }
+    /* sales at a glance: this week and month against the one before, the last 14 days, brands and best sellers */
+    var PROD_BRAND = {}; (((window.GT_DATA || {}).products) || []).forEach(function (p) { PROD_BRAND[p.id] = p.brand; });
+    function brandOf(l) { var b = PROD_BRAND[l.id]; if (b) return b; return /chocolate|gold|gildart/i.test(String(l.name || '') + ' ' + String(l.id || '')) ? 'gildart' : 'katanukiya'; }
+    function salesBlock(live, sum) {
+        var day = 86400000, t0 = new Date(); t0.setHours(0, 0, 0, 0); var today = t0.getTime();
+        var dow = (t0.getDay() + 6) % 7, wk = today - dow * day, lwk = wk - 7 * day;
+        var m0 = new Date(t0.getFullYear(), t0.getMonth(), 1).getTime(), lm0 = new Date(t0.getFullYear(), t0.getMonth() - 1, 1).getTime();
+        var lmSame = new Date(t0.getFullYear(), t0.getMonth() - 1, Math.min(t0.getDate(), new Date(t0.getFullYear(), t0.getMonth(), 0).getDate()) + 1).getTime();
+        function inR(a, b) { return live.filter(function (o) { var t = new Date(o.created_at).getTime(); return t >= a && t < b; }); }
+        var tw = inR(wk, today + day), lw = inR(lwk, lwk + (today + day - wk)), tm = inR(m0, today + day), lm = inR(lm0, lmSame);
+        function diff(a, b) { var x = sum(a), y = sum(b); if (!y) return x ? '<span class="up">new sales</span>' : '<span>no sales yet</span>'; var pc = Math.round((x - y) / y * 100); return '<span class="' + (pc >= 0 ? 'up' : 'down') + '">' + (pc >= 0 ? '+' : '') + pc + '%</span> vs same days before'; }
+        var days = []; for (var i = 13; i >= 0; i--) { var a = today - i * day, list = inR(a, a + day); days.push({ d: new Date(a), v: sum(list), n: list.length }); }
+        var max = Math.max.apply(null, days.map(function (x) { return x.v; }).concat([1]));
+        var bars = days.map(function (x, i) {
+            var h = Math.round(x.v / max * 100), lab = x.d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            return '<div class="s-bar" title="' + esc(lab + ': ' + money(x.v) + ' · ' + x.n + ' orders') + '"><span style="height:' + Math.max(h, x.v ? 4 : 0) + '%"></span><small>' + (i % 2 ? '' : esc(x.d.getDate())) + '</small></div>';
+        }).join('');
+        var br = { katanukiya: 0, gildart: 0 }, prod = {};
+        tm.forEach(function (o) { (o.items || []).forEach(function (l) { var v = Number(l.total) || 0; br[brandOf(l)] = (br[brandOf(l)] || 0) + v; var k = l.name || 'Item'; prod[k] = prod[k] || { v: 0, q: 0 }; prod[k].v += v; prod[k].q += Number(l.qty) || 0; }); });
+        var bt = (br.katanukiya + br.gildart) || 1, kp = Math.round(br.katanukiya / bt * 100);
+        var best = Object.keys(prod).sort(function (a, b) { return prod[b].v - prod[a].v; }).slice(0, 5);
+        var avg = tm.length ? sum(tm) / tm.length : 0;
+        return '<section class="adm-card s-card"><div class="s-head"><h3>Sales</h3><small>Orders that are not cancelled, before refunds</small></div>' +
+            '<div class="s-kpis"><div><span>This week</span><strong>' + esc(money(sum(tw))) + '</strong><small>' + tw.length + ' orders · ' + diff(tw, lw) + '</small></div>' +
+            '<div><span>This month</span><strong>' + esc(money(sum(tm))) + '</strong><small>' + tm.length + ' orders · ' + diff(tm, lm) + '</small></div>' +
+            '<div><span>Average order</span><strong>' + esc(money(Math.round(avg * 100) / 100)) + '</strong><small>this month</small></div></div>' +
+            '<div class="s-chart" role="img" aria-label="Sales for the last 14 days">' + bars + '</div><p class="adm-fine s-cap">Last 14 days · tap or hover a bar for the day total</p>' +
+            '<div class="s-split"><div class="s-brand"><span>Katanukiya <b>' + esc(money(br.katanukiya)) + '</b></span><span>GildArt <b>' + esc(money(br.gildart)) + '</b></span></div>' +
+            '<div class="s-brandbar"><span style="width:' + kp + '%"></span></div></div>' +
+            (best.length ? '<h4 class="s-sub">Best sellers this month</h4><ol class="s-best">' + best.map(function (k) { return '<li><span>' + esc(k) + '</span><small>' + prod[k].q + ' sold</small><b>' + esc(money(prod[k].v)) + '</b></li>'; }).join('') + '</ol>' : '') +
+            '</section>';
     }
     function statLink(l, v, s, f) { return '<button type="button" class="adm-stat link" data-filter="' + esc(f) + '"><span>' + esc(l) + '</span><strong>' + esc(v) + '</strong><small>' + esc(s) + '</small></button>'; }
     function stat(l, v, s, wide) { return '<div class="adm-stat' + (wide ? ' wide' : '') + '"><span>' + esc(l) + '</span>' + (v !== '' ? '<strong>' + esc(v) + '</strong>' : '') + '<small>' + (wide ? s : esc(s)) + '</small></div>'; }
@@ -145,18 +176,24 @@
     var fStatus = 'all', fText = '', fPay = 'all', fReview = 'all', fRange = 'all', fSort = 'new', fLate = false;
     function opts(list, cur) { return list.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === cur ? ' selected' : '') + '>' + esc(s[1]) + '</option>'; }).join(''); }
     function viewOrders() {
-        root.innerHTML = '<div class="adm-bar wrap"><h2>Orders</h2><span class="grow"></span><button class="adm-btn ghost" id="o-csv">Download list (CSV)</button><button class="adm-btn ghost" id="o-refresh">Refresh</button></div>' +
-            '<div class="adm-filters">' +
-            '<input type="search" id="o-q" placeholder="Search name, phone, email or order number" aria-label="Search orders">' +
-            '<select id="o-status" aria-label="Status">' + opts([['all', 'All statuses']].concat(STATUSES), fStatus) + '</select>' +
-            '<select id="o-pay" aria-label="Payment">' + opts([['all', 'Any payment'], ['unpaid', 'Not paid'], ['paid', 'Paid']], fPay) + '</select>' +
-            '<select id="o-review" aria-label="Design review">' + opts([['all', 'Any design review'], ['pending', 'Waiting for review'], ['approved', 'Approved'], ['changes', 'Needs change'], ['rejected', 'Rejected']], fReview) + '</select>' +
-            '<select id="o-range" aria-label="Date">' + opts([['all', 'All dates'], ['today', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days']], fRange) + '</select>' +
-            '<select id="o-sort" aria-label="Sort">' + opts([['new', 'Newest first'], ['old', 'Oldest first'], ['delivery', 'By delivery date']], fSort) + '</select></div>' +
-            '<p class="adm-fine" id="o-count"></p><div id="o-list"><p class="adm-loading">Loading orders...</p></div>';
+        root.innerHTML = '<div class="adm-bar wrap"><h2>Orders</h2><span class="grow"></span><button class="adm-btn ghost sm" id="o-csv">Download list</button><button class="adm-btn ghost sm" id="o-refresh">Refresh</button></div>' +
+            '<div class="o-tabs" id="o-tabs" role="tablist" aria-label="Order status"></div>' +
+            '<div class="o-tools"><input type="search" id="o-q" placeholder="Search name, phone or order no." aria-label="Search orders">' +
+            '<div class="o-toggles"><button type="button" class="o-tog" id="o-t-unpaid" aria-pressed="false">Not paid</button><button type="button" class="o-tog" id="o-t-review" aria-pressed="false">Design to check</button><button type="button" class="o-tog" id="o-t-late" aria-pressed="false">Late</button></div>' +
+            '<details class="o-more"><summary>More filters</summary><div class="adm-filters">' +
+            '<select id="o-status" aria-label="Status" hidden>' + opts([['all', 'All statuses']].concat(STATUSES), fStatus) + '</select>' +
+            '<label>Payment<select id="o-pay">' + opts([['all', 'Any payment'], ['unpaid', 'Not paid'], ['paid', 'Paid']], fPay) + '</select></label>' +
+            '<label>Design check<select id="o-review">' + opts([['all', 'Any'], ['pending', 'Waiting for review'], ['approved', 'Approved'], ['changes', 'Needs change'], ['rejected', 'Rejected']], fReview) + '</select></label>' +
+            '<label>Date<select id="o-range">' + opts([['all', 'All dates'], ['today', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days']], fRange) + '</select></label>' +
+            '<label>Order<select id="o-sort">' + opts([['new', 'Newest first'], ['old', 'Oldest first'], ['delivery', 'By delivery date']], fSort) + '</select></label></div></details></div>' +
+            '<div class="o-summary" id="o-count"></div><div id="o-list" class="o-list"><p class="adm-loading">Loading orders...</p></div>';
+        $('#o-tabs').addEventListener('click', function (e) { var t = e.target.closest('[data-st]'); if (!t) return; fStatus = t.getAttribute('data-st'); $('#o-status').value = fStatus; drawOrders(); });
+        [['o-t-unpaid', function () { fPay = fPay === 'unpaid' ? 'all' : 'unpaid'; $('#o-pay').value = fPay; }], ['o-t-review', function () { fReview = fReview === 'pending' ? 'all' : 'pending'; $('#o-review').value = fReview; }], ['o-t-late', function () { fLate = !fLate; }]].forEach(function (x) {
+            $('#' + x[0]).addEventListener('click', function () { x[1](); drawOrders(); });
+        });
         $('#o-q').value = fText;
         [['o-status', 'fStatus'], ['o-pay', 'fPay'], ['o-review', 'fReview'], ['o-range', 'fRange'], ['o-sort', 'fSort']].forEach(function (p) {
-            $('#' + p[0]).addEventListener('change', function () { var v = this.value; if (p[1] === 'fStatus') fStatus = v; else if (p[1] === 'fPay') fPay = v; else if (p[1] === 'fReview') fReview = v; else if (p[1] === 'fRange') fRange = v; else fSort = v; fLate = false; drawOrders(); });
+            $('#' + p[0]).addEventListener('change', function () { var v = this.value; if (p[1] === 'fStatus') fStatus = v; else if (p[1] === 'fPay') fPay = v; else if (p[1] === 'fReview') fReview = v; else if (p[1] === 'fRange') fRange = v; else fSort = v; drawOrders(); });
         });
         $('#o-q').addEventListener('input', function () { fText = this.value; drawOrders(); });
         $('#o-refresh').addEventListener('click', loadOrders);
@@ -195,20 +232,101 @@
             (rv !== 'na' ? '<span class="chip rv-' + rv + '">' + esc(REVIEW_NAME[rv]) + '</span>' : '') +
             (o.payment_status === 'paid' ? '<span class="chip paid">Paid</span>' : (o.status !== 'cancelled' ? '<span class="chip unpaid">Not paid</span>' : ''));
     }
+    /* the one next step for each status: a single tap moves the order on */
+    var NEXT = { 'new': ['confirmed', 'Confirm order'], confirmed: ['preparing', 'Start preparing'], preparing: ['ready', 'Mark ready'], ready: ['delivering', 'Out for delivery'], delivering: ['delivered', 'Mark delivered'] };
+    var FLOW = ['new', 'confirmed', 'preparing', 'ready', 'delivering', 'delivered'];
+    function itemsLine(o) {
+        var it = o.items || [], first = it[0];
+        if (!first) return 'No items';
+        var n = it.reduce(function (t, l) { return t + (Number(l.qty) || 0); }, 0);
+        return first.name + (it.length > 1 ? ' + ' + (it.length - 1) + ' more' : '') + ' · ' + n + (n === 1 ? ' item' : ' items');
+    }
+    function whenLine(o) {
+        if (o.status === 'delivered' || o.status === 'cancelled' || !o.delivery_date) return '';
+        var d = daysFromNow(o.delivery_date);
+        if (d == null) return '';
+        if (d < 0) return '<span class="o-due late">Late ' + (-d) + (d === -1 ? ' day' : ' days') + '</span>';
+        return '<span class="o-due' + (d <= 1 ? ' soon' : '') + '">' + (d === 0 ? 'Due today' : d === 1 ? 'Due tomorrow' : 'Due in ' + d + ' days') + '</span>';
+    }
     function drawOrders() {
         var list = filtered(), box = $('#o-list'); if (!box) return;
-        $('#o-count').textContent = list.length + ' of ' + ORDERS.length + ' orders';
-        if (!list.length) { box.innerHTML = '<div class="adm-empty">No orders match these filters.</div>'; return; }
+        var tabs = $('#o-tabs');
+        if (tabs) {
+            var cnt = { all: ORDERS.length }; ORDERS.forEach(function (o) { cnt[o.status] = (cnt[o.status] || 0) + 1; });
+            tabs.innerHTML = [['all', 'All']].concat(STATUSES).map(function (x) {
+                var on = fStatus === x[0];
+                return '<button type="button" role="tab" aria-selected="' + on + '" class="o-tab st-' + x[0] + (on ? ' on' : '') + '" data-st="' + x[0] + '">' + esc(x[0] === 'ready' ? 'Ready' : x[0] === 'delivering' ? 'On the way' : x[1]) + ' <b>' + (cnt[x[0]] || 0) + '</b></button>';
+            }).join('');
+        }
+        [['o-t-unpaid', fPay === 'unpaid'], ['o-t-review', fReview === 'pending'], ['o-t-late', fLate]].forEach(function (x) { var el = $('#' + x[0]); if (el) el.setAttribute('aria-pressed', x[1] ? 'true' : 'false'); });
+        var sum = list.reduce(function (t, o) { return t + (o.status === 'cancelled' ? 0 : otot(o)); }, 0);
+        var due = list.reduce(function (t, o) { return t + (o.status !== 'cancelled' && o.payment_status !== 'paid' ? otot(o) : 0); }, 0);
+        $('#o-count').innerHTML = '<span><b>' + list.length + '</b> ' + (list.length === 1 ? 'order' : 'orders') + '</span><span>Value <b>' + esc(money(sum)) + '</b></span><span>Not paid <b class="' + (due ? 'warn' : '') + '">' + esc(money(due)) + '</b></span>';
+        if (!list.length) { box.innerHTML = '<div class="adm-empty">No orders here.</div>'; return; }
         box.innerHTML = list.map(function (o) {
-            return '<article class="adm-order" data-id="' + esc(o.id) + '">' +
-                '<button type="button" class="o-head" aria-expanded="false"><span class="o-no">#' + esc(o.order_no) + (o.source === 'admin-test' ? ' <em class="testtag">TEST</em>' : '') + '</span>' +
-                '<span class="o-who"><strong>' + esc(o.name) + '</strong><small>' + esc(dt(o.created_at)) + ' &middot; ' + esc(o.emirate) + (o.delivery_date ? ' &middot; ' + (o._est ? 'est. by ' : 'deliver ') + esc(o.delivery_date) : '') + '</small></span>' +
-                '<span class="o-total">' + esc(money(otot(o))) + (o.has_quote ? ' +' : '') + '</span><span class="o-chips">' + chipsFor(o) + '</span></button>' +
-                '<div class="o-quick"><label>Status <select data-f="status" aria-label="Change status of order ' + esc(o.order_no) + '">' + opts(STATUSES, o.status) + '</select></label></div>' +
-                '<div class="o-body" hidden></div></article>';
+            var nx = NEXT[o.status], unpaid = o.status !== 'cancelled' && o.payment_status !== 'paid';
+            return '<article class="o-card st-' + esc(o.status) + '" data-id="' + esc(o.id) + '">' +
+                '<button type="button" class="o-main" data-open-order="' + esc(o.id) + '" aria-label="Open order ' + esc(o.order_no) + '">' +
+                '<span class="o-top"><span class="o-no">#' + esc(o.order_no) + (o.source === 'admin-test' ? ' <em class="testtag">TEST</em>' : '') + '</span><span class="o-total">' + esc(money(otot(o))) + (o.has_quote ? ' +' : '') + '</span></span>' +
+                '<span class="o-name">' + esc(o.name) + '</span>' +
+                '<span class="o-cline">' + esc(itemsLine(o)) + '</span>' +
+                '<span class="o-cmeta">' + esc(dt(o.created_at)) + ' · ' + esc(o.emirate || '') + ' ' + whenLine(o) + '</span>' +
+                '<span class="o-chips">' + chipsFor(o) + '</span></button>' +
+                ((nx || unpaid) ? '<div class="o-acts">' + (unpaid && o.status !== 'new' ? '<button type="button" class="adm-btn ghost sm" data-paid>Mark paid</button>' : '') + (nx ? '<button type="button" class="adm-btn sm" data-next="' + nx[0] + '">' + esc(nx[1]) + '</button>' : '') + '</div>' : '') +
+                '</article>';
         }).join('');
-        if (focusId) { var el = $('.adm-order[data-id="' + focusId + '"] .o-head'); focusId = null; if (el) { el.click(); el.scrollIntoView({ block: 'start' }); } }
+        if (focusId) { var fid = focusId; focusId = null; openDetail(fid); }
     }
+
+    /* order details open in a side panel (a full screen on phone): the list stays where it was */
+    function openDetail(id) {
+        var o = ORDERS.filter(function (x) { return x.id === id; })[0]; if (!o) return;
+        closeDetail(true);
+        var d = doc.createElement('div'); d.className = 'o-drawer-wrap'; d.id = 'o-drawer';
+        d.innerHTML = '<div class="o-scrim" data-close-order></div><aside class="o-drawer adm-order" role="dialog" aria-modal="true" aria-label="Order ' + esc(o.order_no) + '" data-id="' + esc(o.id) + '">' +
+            '<header class="o-dhead"><div><span class="o-no">#' + esc(o.order_no) + '</span><strong>' + esc(o.name) + '</strong><span class="o-chips">' + chipsFor(o) + '</span></div>' +
+            '<button type="button" class="o-x" data-close-order aria-label="Close">&times;</button></header>' +
+            '<div class="o-dscroll"><div class="o-flowbox"></div><div class="o-body"></div></div></aside>';
+        doc.body.appendChild(d); doc.body.classList.add('o-locked');
+        renderBody(d.querySelector('.o-drawer'), o);
+        requestAnimationFrame(function () { d.classList.add('open'); });
+        var x = d.querySelector('.o-x'); if (x) x.focus();
+    }
+    function closeDetail(now) {
+        var d = $('#o-drawer'); if (!d) return;
+        doc.body.classList.remove('o-locked');
+        if (now) { d.remove(); return; }
+        d.classList.remove('open'); setTimeout(function () { d.remove(); }, 220);
+    }
+    function flowBox(o) {
+        if (o.status === 'cancelled') return '<div class="o-flow cancelled"><span>This order is cancelled</span></div>';
+        var at = FLOW.indexOf(o.status), nx = NEXT[o.status];
+        return '<ol class="o-flow">' + FLOW.map(function (k, i) { return '<li class="' + (i < at ? 'done' : i === at ? 'now' : '') + '"><span></span>' + esc(k === 'ready' ? 'Ready' : k === 'delivering' ? 'On the way' : STATUS_NAME[k]) + '</li>'; }).join('') + '</ol>' +
+            '<div class="o-flowacts">' + (o.payment_status !== 'paid' ? '<button type="button" class="adm-btn ghost" data-paid>Mark paid</button>' : '<span class="chip paid">Paid</span>') + (nx ? '<button type="button" class="adm-btn" data-next="' + nx[0] + '">' + esc(nx[1]) + '</button>' : '') + '</div>';
+    }
+    function moveOrder(o, artEl, status) {
+        var pm = artEl ? $('[data-pubmsg]', artEl) : null, msg = pm ? pm.value.trim() : '';
+        return saveOrder(o, { status: status }, 'Status: ' + (STATUS_NAME[status] || status), artEl, { pub: true, status: status, msg: msg });
+    }
+    function markPaid(o, artEl) { return saveOrder(o, { payment_status: 'paid' }, 'Payment: Paid', artEl, null); }
+    doc.addEventListener('click', function (e) {
+        var oo = e.target.closest('[data-open-order]'); if (oo) { openDetail(oo.getAttribute('data-open-order')); return; }
+        if (e.target.closest('[data-close-order]')) { closeDetail(); return; }
+        var nx = e.target.closest('[data-next]'), pd = e.target.closest('[data-paid]');
+        if (nx || pd) {
+            var el = (nx || pd).closest('[data-id]'), o = ORDERS.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (!o) return;
+            var drawer = el.classList.contains('o-drawer') ? el : null;
+            var btn = nx || pd, to = nx ? nx.getAttribute('data-next') : '';
+            confirmBox(nx ? 'Move order #' + o.order_no + ' to "' + (STATUS_NAME[to] || to) + '"? The customer sees the new status on their tracking page.' : 'Mark order #' + o.order_no + ' as paid (' + money(otot(o)) + ')?', nx ? btn.textContent : 'Mark paid', true).then(function (yes) {
+                if (!yes) return;
+                btn.disabled = true;
+                var job = nx ? moveOrder(o, drawer, to) : markPaid(o, drawer);
+                job.then(function () { if (!drawer) drawOrders(); });
+            });
+        }
+    });
+    doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#o-drawer')) closeDetail(); });
+
     function exportCsv() {
         var list = filtered();
         function q(v) { v = String(v == null ? '' : v).replace(/"/g, '""'); return /[",\n]/.test(v) ? '"' + v + '"' : v; }
@@ -335,7 +453,12 @@
             }).catch(function () { toast('Order cancelled, but the email could not be sent. Please tell the customer on WhatsApp.', true); });
         });
     }
-    function renderBody(artEl, o) { var body = $('.o-body', artEl); body.innerHTML = orderBody(o); loadThumbs(body); var h = $('.o-head', artEl); $('.o-chips', h).innerHTML = chipsFor(o); var qs = $('.o-quick select', artEl); if (qs) qs.value = o.status; }
+    function renderBody(artEl, o) {
+        var body = $('.o-body', artEl); if (body) { body.innerHTML = orderBody(o); loadThumbs(body); }
+        var fb = $('.o-flowbox', artEl); if (fb) fb.innerHTML = flowBox(o);
+        var ch = $('.o-dhead .o-chips', artEl); if (ch) ch.innerHTML = chipsFor(o);
+        if (tab === 'orders') drawOrders();
+    }
     doc.addEventListener('click', function (e) {
         var cb = e.target.closest('[data-cancel-open],[data-cancel-close],[data-cancel-go],[data-reopen]');
         if (cb) {
@@ -352,7 +475,7 @@
             return;
         }
         var head = e.target.closest('.o-head');
-        if (head) {
+        if (head && head.closest('.adm-order')) {
             var art = head.parentNode, body = $('.o-body', art), open = head.getAttribute('aria-expanded') === 'true';
             head.setAttribute('aria-expanded', open ? 'false' : 'true'); body.hidden = open;
             if (!open && !body.innerHTML) { body.innerHTML = orderBody(ORDERS.filter(function (o) { return o.id === art.getAttribute('data-id'); })[0]); }
@@ -374,7 +497,7 @@
                 rm.then(function () { return B.client.from('orders').delete().eq('id', dord.id).select(); }).then(function (r) {
                     if (r.error) throw r.error;
                     if (!r.data || !r.data.length) throw new Error('The database did not allow it. Run supabase/v11-update.sql in the Supabase SQL Editor first.');
-                    ORDERS = ORDERS.filter(function (x) { return x.id !== dord.id; }); toast('Order deleted'); if (tab === 'orders') drawOrders(); else show(tab);
+                    ORDERS = ORDERS.filter(function (x) { return x.id !== dord.id; }); closeDetail(true); toast('Order deleted'); if (tab === 'orders') drawOrders(); else show(tab);
                     var n = ORDERS.filter(function (x) { return x.status === 'new'; }).length, b = $('#adm-new'); b.hidden = !n; b.textContent = n;
                 }).catch(fail);
             });
@@ -1317,5 +1440,5 @@
     /* ------------------------------ start ------------------------------ */
     B.ready.then(function () { gate(); if (B.can('orders')) loadOrders(); });
     B.onAuth(function () { gate(); if (B.can('orders') && tab !== 'orders') loadOrders(); });
-    setInterval(function () { if (B.can('orders') && !doc.hidden && (tab === 'orders' || tab === 'dashboard') && !$('.adm-order [aria-expanded=true]')) loadOrders(); }, 90000);
+    setInterval(function () { if (B.can('orders') && !doc.hidden && (tab === 'orders' || tab === 'dashboard') && !$('#o-drawer')) loadOrders(); }, 90000);
 })();

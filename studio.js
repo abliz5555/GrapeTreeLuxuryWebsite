@@ -439,13 +439,24 @@
         }).catch(function (e) { S.busy = false; setBusy(null); toastMsg(T('Something went wrong. Please try again.')); });
     }
     function B_ready() { var B = backend(); return B && B.ready ? B.ready : Promise.resolve(false); }
+    var busyClock = 0;
     function setBusy(kind) {
         $$('.st-ai').forEach(function (b) { b.disabled = !!kind; });
         $('#ai-retry').disabled = !!kind;
-        var s = $('#ai-status');
+        var s = $('#ai-status'), stage = $('#st-stage');
         s.hidden = !kind;
         s.textContent = kind ? (T('Working on your') + ' ' + T(KIND_LABEL[kind]).toLowerCase() + '...') : '';
-        $('#st-stage').classList.toggle('busy', !!kind);
+        stage.classList.toggle('busy', !!kind);
+        var ov = $('#st-stage-work');
+        if (!ov) { ov = doc.createElement('div'); ov.id = 'st-stage-work'; ov.className = 'st-stage-work'; ov.setAttribute('aria-hidden', 'true'); ov.innerHTML = '<span class="st-aibar"><i></i></span><b></b>'; stage.appendChild(ov); }
+        clearInterval(busyClock);
+        ov.hidden = !kind;
+        if (!kind) return;
+        var t0 = Date.now(), lab = T(KIND_LABEL[kind]);
+        var up = function () { var sec = Math.round((Date.now() - t0) / 1000); ov.querySelector('b').textContent = lab + ' · ' + sec + 's'; ov.querySelector('i').style.width = Math.min(94, 8 + sec * 3) + '%'; };
+        up(); busyClock = setInterval(up, 1000);
+        var r = stage.getBoundingClientRect();
+        if ((r.bottom < 80 || r.top > (window.innerHeight || 800) - 120) && stage.scrollIntoView) stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function showAiNote(local) {
         var n = $('#ai-note'); n.hidden = !local; if (!local) return;
@@ -2110,23 +2121,55 @@
             var b = e.target.closest('.st-sty'); if (!b) return; style = b.dataset.style;
             $$('.st-sty').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
         });
-        go.addEventListener('click', function () {
+        /* the picture is made IN PLACE: a frame shows the progress, then the drawing, with "Use this design" and "Try again".
+           Nothing moves the page; the next step opens only when the customer taps "Use this design". */
+        var frame = doc.createElement('div'); frame.className = 'st-aiframe' + (ISCAKE ? '' : ' gold'); frame.id = 'st-aiframe'; frame.hidden = true;
+        frame.innerHTML = '<div class="st-aiwork" role="status" aria-live="polite"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>' +
+            '<b class="st-aistage"></b><span class="st-aibar"><i></i></span><small class="st-aitime"></small></div>' +
+            '<div class="st-aidone" hidden><img alt="' + esc(T('Your AI drawing')) + '"><div class="st-aiacts"><button type="button" class="st-btn" data-ai="again">' + esc(T('Try again')) + '</button><button type="button" class="st-btn st-btn-primary" data-ai="use">' + esc(T('Use this design')) + '</button></div></div>';
+        st.parentNode.insertBefore(frame, st);
+        var work = frame.querySelector('.st-aiwork'), done = frame.querySelector('.st-aidone'), img = done.querySelector('img'), clock = 0, pending = null;
+        var STAGES = [[0, 'Reading your words...'], [4, 'Sketching the shapes...'], [12, ISCAKE ? 'Adding colour...' : 'Drawing the lines...'], [22, ISCAKE ? 'Fitting it to your cake...' : 'Cleaning it for the gold print...'], [34, 'Almost ready...']];
+        function tick(t0) {
+            var sec = Math.round((Date.now() - t0) / 1000), stg = STAGES[0][1];
+            STAGES.forEach(function (x) { if (sec >= x[0]) stg = x[1]; });
+            frame.querySelector('.st-aistage').textContent = T(stg);
+            frame.querySelector('.st-aibar i').style.width = Math.min(94, 6 + sec * 2.6) + '%';
+            frame.querySelector('.st-aitime').textContent = sec + 's · ' + T('you can stay on this screen');
+        }
+        function inView(el) { var r = el.getBoundingClientRect(); return r.top >= 60 && r.bottom <= (window.innerHeight || 800) - 70; }
+        function run() {
             var q = txt.value.trim(); showErr('');
             if (busy) return;
             if (q.length < 3) return showErr(T('Please describe what you would like to see.'));
             if (blockedSubject(q)) return showErr(T('We cannot draw protected brands, cartoon characters, real people, religious figures or sensitive subjects. Please describe something original, for example a landmark, an animal or an object.'));
             if (needLogin()) return showErr(esc(T('AI drawing is free for signed-in customers.')) + ' ' + LOGIN_HTML, true);
             if (!aiOn()) return showErr(T('AI drawing is not available right now. Please upload your own picture, or choose "Write a message or monogram".'));
-            busy = true; go.disabled = true; st.hidden = false; st.textContent = T('Drawing your design... this takes about 30 seconds.');
+            busy = true; go.disabled = true; st.hidden = true; pending = null;
+            frame.hidden = false; work.hidden = false; done.hidden = true; frame.classList.add('working');
+            var t0 = Date.now(); tick(t0); clearInterval(clock); clock = setInterval(function () { tick(t0); }, 1000);
+            /* once, at the start, so the customer watches it being made (a second try makes sure an earlier scroll did not stop it) */
+            requestAnimationFrame(function () { if (!inView(frame) && frame.scrollIntoView) frame.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+            setTimeout(function () { if (!frame.hidden && !inView(frame) && frame.scrollIntoView) frame.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 900);
             B_ready().then(function () { return backend().studioGenerate(q, style, PRODUCT); })
                 .then(blobToCanvas)
                 .then(function (c) {
-                    if (ISCAKE) { var fc = new File([new Blob([''], { type: 'image/png' })], 'ai-drawing.png', { type: 'image/png' }); return startDesign(fc, c, c.width, c.height); }
-                    var ink = bwToAlpha(c), f = new File([new Blob([''], { type: 'image/png' })], 'ai-drawing.png', { type: 'image/png' });
-                    startDesign(f, ink, c.width, c.height, { kind: 'bw', label: 'AI drawing', src: ink, gen: true, ai: true, transparent: true });
+                    if (ISCAKE) pending = { c: c, ink: c };
+                    else pending = { c: c, ink: bwToAlpha(c) };
+                    img.src = pending.ink.toDataURL('image/png');
+                    work.hidden = true; done.hidden = false; frame.classList.remove('working');
                 })
-                .catch(function (e) { try { console.error('AI draw failed:', e && e.message, e && e.detail); } catch (_x) {} showErr(T(/limit|describe|sign in|used your|busy/i.test(e && e.message) ? e.message : 'We could not draw this right now. Please try different words, or upload your own picture.') + (S.test && e && (e.detail || e.message) ? ' [admin: ' + (e.detail || e.message) + ']' : '')); })
-                .then(function () { busy = false; go.disabled = false; st.hidden = true; });
+                .catch(function (e) { frame.hidden = true; try { console.error('AI draw failed:', e && e.message, e && e.detail); } catch (_x) {} showErr(T(/limit|describe|sign in|used your|busy/i.test(e && e.message) ? e.message : 'We could not draw this right now. Please try different words, or upload your own picture.')); })
+                .then(function () { busy = false; go.disabled = false; clearInterval(clock); });
+        }
+        go.addEventListener('click', run);
+        frame.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-ai]'); if (!b) return;
+            if (b.getAttribute('data-ai') === 'again') { run(); return; }
+            if (!pending) return;
+            var c = pending.c, ink = pending.ink, f = new File([new Blob([''], { type: 'image/png' })], 'ai-drawing.png', { type: 'image/png' });
+            if (ISCAKE) startDesign(f, c, c.width, c.height);
+            else startDesign(f, ink, c.width, c.height, { kind: 'bw', label: 'AI drawing', src: ink, gen: true, ai: true, transparent: true });
         });
     }
     /* ------------------------------ AI with your own words (after a picture is uploaded) ------------------------------ */
