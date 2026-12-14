@@ -524,3 +524,21 @@ body.o-locked{ overflow:hidden; }
 .s-best li::before{ counter-increment:b; content:counter(b); font-weight:700; color:#8a6528; }
 .s-best li span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .s-best small{ color:#7a6a5e; } .s-best b{ font-variant-numeric:tabular-nums; }
 @media (max-width:760px){ .s-kpis{ grid-template-columns:1fr; } .s-kpis strong{ font-size:22px; } .s-chart{ gap:3px; height:110px; } .s-best li{ grid-template-columns:22px minmax(0,1fr) auto; } .s-best small{ display:none; } }
+
+/* ===== v37: compact admin sizes (comfortable on iPad and big screens) ===== */
+.adm-main{ font-size:14.5px; }
+.adm-main p{ font-size:14px; line-height:1.55; }
+.adm-card{ padding:18px; border-radius:14px; }
+.adm-card h3{ font-size:17px; }
+.adm-bar h2{ font-size:24px; }
+.st-cards{ gap:10px; }
+.st-qc{ padding:8px 10px 10px; gap:4px; }
+.st-qc-q input{ font-size:1.15rem !important; padding:5px 8px; }
+.st-qc-p input{ padding:5px 8px; }
+.st-qc-l{ font-size:.68rem; }
+.st-qc-e{ font-size:.8rem; } .st-qc-e b{ font-size:.92rem; }
+.st-qc-top,.st-qc-top .check{ font-size:.74rem; }
+.st-qadd{ min-height:120px; }
+.adm-main .st-qc-l{ font-size:11px !important; letter-spacing:.04em; margin:0 !important; }
+.adm-main .st-qc-top .check{ font-size:12px !important; }
+.adm-main .st-qc-q small,.adm-main .st-qc-p span{ font-size:12px; }

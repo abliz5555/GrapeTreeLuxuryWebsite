@@ -628,3 +628,19 @@ body[data-product=cake] #st-scene, body[data-product=cake] #st-preview{ backgrou
   .st-tiles{ grid-template-columns:repeat(2,minmax(0,1fr)); }
   .st-aiframe{ max-height:none; }
 }
+
+/* ===== v25: compact design pages ===== */
+.st-hero{ padding:clamp(28px,3.5vw,52px) var(--pad-x) clamp(18px,2vw,28px); }
+.st-hero h1{ font-size:clamp(28px,3.4vw,44px) !important; margin:6px auto 10px; }
+.st-hero p{ font-size:15px !important; max-width:620px; margin-left:auto; margin-right:auto; }
+.st-card{ padding:clamp(18px,2.2vw,28px); border-radius:18px; }
+.st-card h2{ font-size:clamp(22px,2.2vw,30px); }
+.st-card p{ font-size:14.5px; }
+.st-tile{ padding:12px 8px; }
+.st-tile b,.st-tile strong{ font-size:14px; }
+.st-tile small,.st-tile span:not(.st-ti){ font-size:12px; }
+.st-side .st-sum-t,.st-side strong{ font-size:inherit; }
+.st-side{ font-size:14px; }
+.st-sum-t{ font-size:clamp(26px,2.4vw,32px) !important; }
+.st-aiframe{ max-height:380px; }
+.st-steps,.st-tabs{ font-size:14px; }

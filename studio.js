@@ -129,6 +129,22 @@
 
     /* ------------------------------ 2. upload, versions, AI ------------------------------ */
     function showUpErr(msg) { var e = $('#st-up-err'); e.textContent = msg || ''; e.hidden = !msg; }
+    /* for the shop team only: the real reason the AI failed, in plain words (customers keep the short message) */
+    function staffWhy(e) {
+        var B = backend(); if (!B || !B.isStaff || !B.isStaff()) return '';
+        var d = String((e && (e.detail || e.message)) || '') + ' ' + String((e && e.status) || '');
+        var why = /insufficient_quota|quota|billing|credit|balance/i.test(d) ? 'The OpenAI account has no credit left. Add credit in OpenAI (platform.openai.com, Billing).'
+            : /incorrect api key|invalid api key|401/i.test(d) ? 'The OpenAI key is wrong or was deleted. Make a new key in OpenAI and paste it into Supabase as OPENAI_API_KEY.'
+            : /verif/i.test(d) ? 'OpenAI asks you to verify your organization before it can make pictures (platform.openai.com, Settings, Organization).'
+            : /not configured/i.test(d) ? 'The OpenAI key is missing in Supabase (OPENAI_API_KEY).'
+            : /model/i.test(d) ? 'The AI picture model is not available on this OpenAI account.'
+            : /safety|moderation|rejected/i.test(d) ? 'OpenAI refused these words (its safety filter). Try other words.'
+            : /429|rate limit/i.test(d) ? 'Too many AI requests at once. Wait one minute and try again.'
+            : /timeout|timed out|took too long/i.test(d) ? 'The AI took too long to answer. Try again.'
+            : /failed to fetch|network|load failed/i.test(d) ? 'The connection to the AI service was lost. Check the internet and try again.'
+            : d.trim() ? 'Reason: ' + d.trim().slice(0, 220) : '';
+        return why ? ' [Only staff see this] ' + why : '';
+    }
     function toastMsg(m) { if (window.GT && GT.toast) GT.toast(m); else alert(m); }
 
     function loadFile(file) {
@@ -429,7 +445,7 @@
         });
         run.catch(function (e) {
             source = 'local';
-            if (useAI && !quiet) toastMsg(T('AI is not available right now, so we used our quick tool. You can try AI again, or send it to our designer.'));
+            if (useAI && !quiet) toastMsg(T('AI is not available right now, so we used our quick tool. You can try AI again, or send it to our designer.') + staffWhy(e));
             return new Promise(function (res) { setTimeout(function () { res(localVersion(kind === 'custom' ? 'cartoon' : kind, orig)); }, 30); });
         }).then(function (v) {
             addVersion(v);
@@ -2159,7 +2175,7 @@
                     img.src = pending.ink.toDataURL('image/png');
                     work.hidden = true; done.hidden = false; frame.classList.remove('working');
                 })
-                .catch(function (e) { frame.hidden = true; try { console.error('AI draw failed:', e && e.message, e && e.detail); } catch (_x) {} showErr(T(/limit|describe|sign in|used your|busy/i.test(e && e.message) ? e.message : 'We could not draw this right now. Please try different words, or upload your own picture.')); })
+                .catch(function (e) { frame.hidden = true; try { console.error('AI draw failed:', e && e.message, e && e.detail); } catch (_x) {} showErr(T(/limit|describe|sign in|used your|busy/i.test(e && e.message) ? e.message : 'We could not draw this right now. Please try different words, or upload your own picture.') + staffWhy(e)); })
                 .then(function () { busy = false; go.disabled = false; clearInterval(clock); });
         }
         go.addEventListener('click', run);

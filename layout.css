@@ -354,3 +354,30 @@ html[dir="rtl"] .gt-home-cta span{ display:inline-block; transform:scaleX(-1); }
 .gt-assure li b{ font-size:.98rem; margin-bottom:2px }
 .gt-assure li span{ font-size:.86rem; line-height:1.45 }
 @media (min-width:640px){ .gt-assure ul{ grid-template-columns:repeat(2,1fr) } }
+
+/* ===== v25: compact, comfortable sizes on every screen (iPad and big screens were too large) ===== */
+h1,.hero h1{ font-size:clamp(30px,4vw,54px); }
+h2{ font-size:clamp(24px,2.6vw,38px); }
+h3{ font-size:clamp(18px,1.5vw,22px); }
+p{ font-size:clamp(14.5px,1vw,16px); line-height:1.65; }
+.hero p{ font-size:clamp(15px,1.15vw,17px) !important; }
+.story,.brands,.why-us,.gallery,.follow-brands,.contact,.product-showcase,.why-gildart,.contact-form-section{ padding-top:clamp(44px,5vw,80px) !important; padding-bottom:clamp(44px,5vw,80px) !important; }
+.stats,.gt-band,.custom-pane{ padding-top:clamp(36px,4.5vw,64px) !important; padding-bottom:clamp(36px,4.5vw,64px) !important; }
+.item h3{ font-size:clamp(38px,4.4vw,60px) !important; }
+.why-card h3,.why-box h3{ font-size:20px !important; }
+.why-card p,.why-box p{ font-size:14.5px !important; }
+.story-text-card h3{ font-size:clamp(20px,1.8vw,26px) !important; }
+.gt-ftr{ padding-top:clamp(40px,5vw,72px); }
+.shop-section{ padding-top:clamp(40px,5vw,72px) !important; padding-bottom:clamp(48px,5vw,80px) !important; }
+.shop-section h2{ margin-bottom:22px !important; }
+.product-grid{ max-width:1180px; gap:20px; }
+.pc-body h3{ font-size:18px; }
+.pc-short{ font-size:15px; line-height:1.5; }
+.chip{ padding:8px 18px; font-size:14px; }
+.shop-count{ margin-bottom:22px; }
+.shop-tabs button{ padding:10px 20px; }
+@media (min-width:1600px){ .product-grid{ max-width:1320px; } }
+.gt-home-lead h1{ font-size:clamp(28px,3.6vw,52px); }
+.hero h1{ font-size:clamp(28px,3.6vw,50px) !important; }
+.katanukiya-hero .overlay h1, .gildart-hero .overlay h1{ font-size:clamp(30px,4vw,54px) !important; }
+.hero.shop-hero .overlay h1{ font-size:clamp(28px,3.4vw,46px) !important; }
