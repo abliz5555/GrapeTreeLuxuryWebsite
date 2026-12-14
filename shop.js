@@ -40,7 +40,7 @@
             '<span class="pc-quick" aria-hidden="true">Quick view</span>' +
             '</button>' +
             '<div class="pc-body">' +
-            '<h3>' + esc(p.name) + '</h3>' +
+            '<h3>' + esc(p.name).replace(/(\w)-(\w)/g, '$1\u2011$2') + '</h3>' +   /* keep "Cut-Out" together */
             '<p class="pc-short">' + esc(p.short) + '</p>' +
             '<div class="pc-foot">' +
             '<span class="pc-price">' + esc(priceText(p)) + '</span>' +
@@ -148,7 +148,7 @@
 
         $('.gt-modal-info', modal).innerHTML =
             '<p class="small-title">' + esc((BRAND[p.brand] || p.brand).toUpperCase()) + '</p>' +
-            '<h3>' + esc(p.name) + '</h3>' +
+            '<h3>' + esc(p.name).replace(/(\w)-(\w)/g, '$1\u2011$2') + '</h3>' +   /* keep "Cut-Out" together */
             '<div class="gt-modal-price">' + esc(priceText(p)) + '</div>' +
             '<p class="gt-modal-desc">' + esc(p.desc || p.short) + '</p>' +
             foodHtml(p) +
